@@ -1,46 +1,31 @@
 # Boost Level — Backend EFT
 
-API REST de Boost Level para el Examen Final Transversal DSY1104. Implementada con Java, Spring Boot, Spring Security, JPA y PostgreSQL.
+API REST Spring Boot del Examen Final Transversal DSY1104. Java 21, Maven Wrapper, Spring Security, JWT, JPA, PostgreSQL, Flyway, OpenAPI y JaCoCo. [Frontend EFT](https://github.com/Jordan1798/Boost-Level-EFT-Frontend).
 
-## Equipo
+## Equipo, procedencia y capas
 
-- Jordan Guzmán
-- Mario Tepe
-- Luis Contreras
+Jordán Guzmán, Mario Tepe y Luis Contreras. Este repositorio deriva del directorio backend actualizado del monorepo [Boost-Level--EP3](https://github.com/Jordan1798/Boost-Level--EP3), base `49e4811017a7e6add8acf7e62127b1c7221a5f68`. La separación preservó los commits y autores que afectaron al backend; el historial de otras carpetas no se atribuye artificialmente a este componente. Controladores exponen `/api/v1`; servicios aplican reglas; repositorios JPA persisten entidades en PostgreSQL. H2 en memoria aísla las pruebas.
 
-## Procedencia e historial
+## Configuración privada y ejecución
 
-Este repositorio independiente se preparó a partir del backend actualizado del monorepo [Boost-Level--EP3](https://github.com/Jordan1798/Boost-Level--EP3), cuya versión base corresponde al commit `49e4811017a7e6add8acf7e62127b1c7221a5f68`. El historial filtrado conserva los commits que afectaron al backend dentro del monorepo, junto con sus autores y fechas. Los commits de otras carpetas del monorepo no forman parte del historial de este componente.
+Se requiere Java 21 y acceso autorizado a una PostgreSQL con el esquema compatible. Para la demostración EFT se usa el proyecto Supabase existente. El docente debe recibir `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` y `JWT_SECRET` por un canal privado; **no están en este repositorio**. Para subir imágenes se requieren además `SUPABASE_URL`, `SUPABASE_STORAGE_BUCKET` y `SUPABASE_SECRET_KEY`. Spring Boot no lee `.env` automáticamente. Revise `.env.example` para los nombres, sin copiar secretos a Git.
 
-El frontend del EFT se mantiene separado en [Boost-Level-EFT-Frontend](https://github.com/Jordan1798/Boost-Level-EFT-Frontend). Ambos repositorios pueden evolucionar y publicarse independientemente.
-
-## Ejecución local
-
-Configura las variables de entorno a partir de `.env.example` usando una base PostgreSQL de desarrollo con el esquema del proyecto. Spring no carga archivos `.env` automáticamente. No uses credenciales de producción para pruebas.
-
-En PowerShell desde la raíz:
+En la base existente, iniciar con `FLYWAY_ENABLED=false`, `BOOSTLEVEL_BOOTSTRAP_ADMIN_ENABLED=false` y Hibernate `ddl-auto=validate`. Antes de conectar otra base, verificar esquema y migraciones. Mantener CORS explícito para `http://localhost:5173,http://127.0.0.1:5173`. En PowerShell, cargue las variables desde un archivo privado fuera del repositorio y ejecute:
 
 ```powershell
-$env:DB_URL="jdbc:postgresql://localhost:5432/boostlevel"
-$env:DB_USERNAME="postgres"
-$env:DB_PASSWORD="TU_CLAVE_LOCAL"
-$env:JWT_SECRET="CLAVE_BASE64_ALEATORIA_DE_32_BYTES"
-$env:FLYWAY_ENABLED="false"
-$env:CORS_ALLOWED_ORIGINS="http://localhost:5173,http://127.0.0.1:5173"
 .\mvnw.cmd spring-boot:run
 ```
 
-Swagger UI: `http://localhost:8080/swagger-ui/index.html`.
+API: http://localhost:8080/api/v1. Swagger: http://localhost:8080/swagger-ui/index.html. OpenAPI JSON: http://localhost:8080/v3/api-docs. La guía complementaria de pruebas está en el paquete de entrega, no requiere publicar tokens.
 
-## Pruebas
+## Seguridad y permisos
+
+`/auth/login` emite access JWT de 15 minutos y refresh token opaco de un solo uso; `/auth/refresh` lo rota y `/auth/logout` revoca la sesión. El backend comprueba la sesión y el rol vigentes para rutas privadas. CLIENTE consulta perfil e historial; VENDEDOR ve productos y pedidos administrativos; ADMIN gestiona catálogo, usuarios y reportes. Una solicitud no autenticada recibe 401 y una autenticada sin permiso 403. El pago es simulado; precio, descuento y stock se recalculan en el servidor. Las imágenes se cargan solo como ADMIN y la clave de Storage queda en backend.
+
+## Pruebas y cobertura
 
 ```powershell
-.\mvnw.cmd test
+.\mvnw.cmd clean verify
 ```
 
-La suite usa el perfil de test con H2 en memoria. No apunta a Supabase ni a AWS.
-
-## Documentación
-
-- [Integración frontend](docs/INTEGRACION_FRONTEND.md)
-- [Provisionamiento inicial de administrador](docs/PRIMER_ADMIN.md)
+Suite final 13-12-2026: 75 pruebas aprobadas, 0 fallidas y 0 omitidas. JaCoCo: instrucciones 89,50 %, ramas 64,74 %, líneas 92,39 %, complejidad 71,05 %, métodos 90,58 %. HTML en `target/site/jacoco/index.html`. La meta de 80 % de ramas backend fue voluntaria; no es umbral oficial de la pauta. Las pruebas usan H2, mocks y no escriben en Supabase. Documentación adicional: `docs/INTEGRACION_FRONTEND.md` y `docs/PRIMER_ADMIN.md`.

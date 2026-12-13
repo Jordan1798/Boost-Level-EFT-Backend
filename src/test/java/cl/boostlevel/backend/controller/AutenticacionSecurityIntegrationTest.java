@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.LocalDate;
+import java.time.Instant;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -19,10 +20,18 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import com.jayway.jsonpath.JsonPath;
 import cl.boostlevel.backend.repository.UsuarioRepository;
+import cl.boostlevel.backend.repository.SesionJwtRepository;
+import cl.boostlevel.backend.model.SesionJwt;
 import cl.boostlevel.backend.model.RolUsuario;
 import cl.boostlevel.backend.model.Usuario;
 import cl.boostlevel.backend.test.RunFixtures;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.jwt.JwtClaimsSet;
+import org.springframework.security.oauth2.jwt.JwtEncoder;
+import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
+import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import org.springframework.security.oauth2.jwt.JwsHeader;
+import org.springframework.transaction.annotation.Transactional;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -31,6 +40,8 @@ class AutenticacionSecurityIntegrationTest {
 	@Autowired MockMvc mockMvc;
 	@Autowired UsuarioRepository users;
 	@Autowired PasswordEncoder passwordEncoder;
+	@Autowired JwtEncoder jwtEncoder;
+	@Autowired SesionJwtRepository sessions;
 
 	@Test
 	void registroLoginRotacionLogoutYSeparacion401403() throws Exception {
@@ -115,6 +126,104 @@ class AutenticacionSecurityIntegrationTest {
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.campos.run").value("El dígito verificador del RUN no es válido."));
 		assertThat(users.findByCorreoIgnoreCaseAndActivoTrue(email)).isEmpty();
+	}
+
+	@Test
+	@Transactional
+	void rechazaTokenManipuladoMalformadoYExpiradoCon401() throws Exception {
+		Usuario usuario = crearUsuarioAutenticable(RolUsuario.CLIENTE);
+		String access = iniciarSesion(usuario);
+		String[] partes = access.split("\\.");
+		String firmaManipulada = partes[2].charAt(0) == 'A' ? "B" : "A";
+		String manipulado = partes[0] + "." + partes[1] + "." + firmaManipulada + partes[2].substring(1);
+		Instant ahora = Instant.now();
+		SesionJwt sesion = sessions.saveAndFlush(new SesionJwt(usuario, ahora, ahora.plusSeconds(3600)));
+		String expirado = jwtEncoder.encode(JwtEncoderParameters.from(
+				JwsHeader.with(MacAlgorithm.HS256).build(),
+				JwtClaimsSet.builder().issuer("boost-level-api").subject(usuario.getCorreo())
+						.issuedAt(ahora.minusSeconds(120)).expiresAt(ahora.minusSeconds(60))
+						.claim("sid", sesion.getId().toString()).build())).getTokenValue();
+
+		mockMvc.perform(get("/api/v1/auth/perfil").header("Authorization", "Bearer " + manipulado))
+				.andExpect(status().isUnauthorized());
+		mockMvc.perform(get("/api/v1/auth/perfil").header("Authorization", "Bearer token-malformado"))
+				.andExpect(status().isUnauthorized());
+		mockMvc.perform(get("/api/v1/auth/perfil").header("Authorization", "Bearer " + expirado))
+				.andExpect(status().isUnauthorized());
+		mockMvc.perform(get("/api/v1/auth/perfil").header("Authorization", "Bearer " + access))
+				.andExpect(status().isOk()).andExpect(jsonPath("$.rol").value("CLIENTE"));
+	}
+
+	@Test
+	@Transactional
+	void cuentaDeshabilitadaInvalidaAccessYRefreshEmitidosPreviamente() throws Exception {
+		Usuario admin = crearUsuarioAutenticable(RolUsuario.ADMIN);
+		Usuario cliente = crearUsuarioAutenticable(RolUsuario.CLIENTE);
+		String accessAdmin = iniciarSesion(admin);
+		MvcResult inicioCliente = iniciarSesionResultado(cliente);
+		String accessCliente = JsonPath.read(inicioCliente.getResponse().getContentAsString(), "$.accessToken");
+		String refreshCliente = JsonPath.read(inicioCliente.getResponse().getContentAsString(), "$.refreshToken");
+
+		mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch(
+				"/api/v1/admin/usuarios/{id}/estado", cliente.getId())
+				.header("Authorization", "Bearer " + accessAdmin).contentType(MediaType.APPLICATION_JSON)
+				.content("{\"activo\":false}"))
+				.andExpect(status().isOk()).andExpect(jsonPath("$.activo").value(false));
+		mockMvc.perform(get("/api/v1/auth/perfil").header("Authorization", "Bearer " + accessCliente))
+				.andExpect(status().isUnauthorized());
+		mockMvc.perform(post("/api/v1/auth/refresh").contentType(MediaType.APPLICATION_JSON)
+				.content("{\"refreshToken\":\"%s\"}".formatted(refreshCliente)))
+				.andExpect(status().isUnauthorized());
+	}
+
+	@Test
+	@Transactional
+	void cambioDeRolRevocaSesionesYElNuevoRolSeAplicaAlVolverAIniciarSesion() throws Exception {
+		Usuario admin = crearUsuarioAutenticable(RolUsuario.ADMIN);
+		Usuario cliente = crearUsuarioAutenticable(RolUsuario.CLIENTE);
+		String accessAdmin = iniciarSesion(admin);
+		MvcResult inicioCliente = iniciarSesionResultado(cliente);
+		String accessAnterior = JsonPath.read(inicioCliente.getResponse().getContentAsString(), "$.accessToken");
+		String refreshAnterior = JsonPath.read(inicioCliente.getResponse().getContentAsString(), "$.refreshToken");
+
+		mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(
+				"/api/v1/admin/usuarios/{id}", cliente.getId())
+				.header("Authorization", "Bearer " + accessAdmin).contentType(MediaType.APPLICATION_JSON)
+				.content("""
+						{"nombre":"Usuario","apellidos":"Seguridad","correo":"%s",
+						 "fechaNacimiento":"1990-01-01","region":"Valparaíso","comuna":"Valparaíso",
+						 "direccion":"Dirección de prueba","rol":"VENDEDOR"}
+						""".formatted(cliente.getCorreo())))
+				.andExpect(status().isOk()).andExpect(jsonPath("$.rol").value("VENDEDOR"));
+		mockMvc.perform(get("/api/v1/auth/perfil").header("Authorization", "Bearer " + accessAnterior))
+				.andExpect(status().isUnauthorized());
+		mockMvc.perform(post("/api/v1/auth/refresh").contentType(MediaType.APPLICATION_JSON)
+				.content("{\"refreshToken\":\"%s\"}".formatted(refreshAnterior)))
+				.andExpect(status().isUnauthorized());
+
+		String accessNuevo = iniciarSesion(cliente);
+		mockMvc.perform(get("/api/v1/auth/perfil").header("Authorization", "Bearer " + accessNuevo))
+				.andExpect(status().isOk()).andExpect(jsonPath("$.rol").value("VENDEDOR"));
+		mockMvc.perform(get("/api/v1/admin/usuarios").header("Authorization", "Bearer " + accessNuevo))
+				.andExpect(status().isForbidden());
+	}
+
+	private Usuario crearUsuarioAutenticable(RolUsuario rol) {
+		return users.saveAndFlush(new Usuario(RunFixtures.aleatorio(), "Usuario", "Seguridad",
+				rol.name().toLowerCase() + "-" + UUID.randomUUID().toString().substring(0, 8) + "@gmail.com",
+				LocalDate.now().minusYears(25), "Valparaíso", "Valparaíso", "Dirección de prueba",
+				passwordEncoder.encode("ClaveSegura-EP3-2026"), rol, true));
+	}
+
+	private String iniciarSesion(Usuario usuario) throws Exception {
+		return JsonPath.read(iniciarSesionResultado(usuario).getResponse().getContentAsString(), "$.accessToken");
+	}
+
+	private MvcResult iniciarSesionResultado(Usuario usuario) throws Exception {
+		return mockMvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
+				.content("{\"correo\":\"%s\",\"password\":\"%s\"}"
+						.formatted(usuario.getCorreo(), "ClaveSegura-EP3-2026")))
+				.andExpect(status().isOk()).andReturn();
 	}
 
 	private String registroJson(String run, String email, String password) {

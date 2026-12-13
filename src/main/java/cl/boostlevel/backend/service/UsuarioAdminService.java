@@ -65,6 +65,9 @@ public class UsuarioAdminService {
 				&& usuarios.countByRolAndActivoTrue(RolUsuario.ADMIN) <= 1) {
 			throw ultimoAdministrador();
 		}
+		if (usuario.getRol() != request.rol()) {
+			revocadorSesiones.revocarTodas(id);
+		}
 		usuario.actualizarAdministrativamente(request.nombre().trim(), request.apellidos().trim(), correo,
 				request.fechaNacimiento(), request.region().trim(), request.comuna().trim(),
 				request.direccion().trim(), request.rol());

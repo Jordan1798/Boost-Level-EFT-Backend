@@ -4,7 +4,7 @@ API REST Spring Boot del Examen Final Transversal DSY1104. Java 21, Maven Wrappe
 
 ## Equipo, procedencia y capas
 
-Jordán Guzmán, Mario Tepe y Luis Contreras. Este repositorio deriva del directorio backend actualizado del monorepo [Boost-Level--EP3](https://github.com/Jordan1798/Boost-Level--EP3), base `49e4811017a7e6add8acf7e62127b1c7221a5f68`. La separación preservó los commits y autores que afectaron al backend; el historial de otras carpetas no se atribuye artificialmente a este componente. Controladores exponen `/api/v1`; servicios aplican reglas; repositorios JPA persisten entidades en PostgreSQL. H2 en memoria aísla las pruebas.
+Jordán Guzmán, Mario Tepe y Luis Contreras. Este repositorio deriva del directorio backend actualizado del monorepo [Boost-Level--EP3](https://github.com/Jordan1798/Boost-Level--EP3), base `49e4811017a7e6add8acf7e62127b1c7221a5f68`. La separación preservó los commits históricos que afectaron al backend. Los cambios EFT finales sin autoría individual verificable se registraron con la identidad configurada de Jordan; los commits históricos de Mario y Luis permanecen intactos. Controladores exponen `/api/v1`; servicios aplican reglas; repositorios JPA persisten entidades en PostgreSQL. H2 en memoria aísla las pruebas.
 
 ## Configuración privada y ejecución
 

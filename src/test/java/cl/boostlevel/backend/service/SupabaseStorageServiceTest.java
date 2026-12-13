@@ -7,18 +7,20 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 
 import cl.boostlevel.backend.exception.ReglaNegocioException;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
+import org.springframework.http.HttpStatus;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
 class SupabaseStorageServiceTest {
 	private static final String LEGACY_SERVICE_ROLE = "eyJhbGciOiJIUzI1NiJ9.eyJyb2xlIjoic2VydmljZV9yb2xlIn0.fakeSignature";
-	private static final String SECRET_API_KEY = "sb_secret_abcdefghijklmnopqrstuv_12345678";
+	private static final String SECRET_API_KEY = "sb_secret_test_fixture_placeholder_not_valid";
 	private static final byte[] PNG = new byte[] {
 			(byte) 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0
 	};
@@ -93,5 +95,36 @@ class SupabaseStorageServiceTest {
 				MediaType.IMAGE_PNG_VALUE, oversized)))
 			.isInstanceOf(ReglaNegocioException.class)
 			.hasMessageContaining("supera el límite de 5 MB");
+	}
+
+	@Test
+	void rechazaConfiguracionAusenteInvalidaYArchivoVacio() {
+		var archivo = new MockMultipartFile("archivo", "foto.png", "image/png", PNG);
+		assertThatThrownBy(() -> new SupabaseStorageService(RestClient.builder(), "", "bucket", SECRET_API_KEY)
+				.subirProducto(archivo)).isInstanceOf(ReglaNegocioException.class)
+				.hasMessageContaining("no está configurada");
+		assertThatThrownBy(() -> new SupabaseStorageService(RestClient.builder(),
+				"https://project.supabase.co", "bucket/invalido", SECRET_API_KEY).subirProducto(archivo))
+				.isInstanceOf(ReglaNegocioException.class).hasMessageContaining("configuración");
+		var service = new SupabaseStorageService(RestClient.builder(),
+				"https://project.supabase.co", "bucket", SECRET_API_KEY);
+		assertThatThrownBy(() -> service.subirProducto(null)).isInstanceOf(ReglaNegocioException.class);
+		assertThatThrownBy(() -> service.subirProducto(new MockMultipartFile("archivo", new byte[0])))
+				.isInstanceOf(ReglaNegocioException.class).hasMessageContaining("Selecciona");
+	}
+
+	@Test
+	void convierteErrorRemotoEnRespuestaGenericaSinFiltrarDetalles() {
+		RestClient.Builder builder = RestClient.builder();
+		MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+		server.expect(requestTo(org.hamcrest.Matchers.containsString("/storage/v1/object/")))
+				.andRespond(withStatus(HttpStatus.FORBIDDEN).body("detalle privado de storage"));
+		var service = new SupabaseStorageService(builder, "https://project.supabase.co", "bucket", SECRET_API_KEY);
+		assertThatThrownBy(() -> service.subirProducto(
+				new MockMultipartFile("archivo", "foto.png", "image/png", PNG)))
+				.isInstanceOf(ReglaNegocioException.class)
+				.hasMessageContaining("Storage rechazó la carga")
+				.hasMessageNotContaining("detalle privado");
+		server.verify();
 	}
 }

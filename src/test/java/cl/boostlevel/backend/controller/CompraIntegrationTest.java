@@ -149,6 +149,62 @@ class CompraIntegrationTest {
 	}
 
 	@Test
+	void rechazaLineasDuplicadasModalidadContactoYResultadoPagoInvalido() throws Exception {
+		Producto producto = crearProducto(8, 10_000, null);
+		String base = solicitud("validaciones-" + UUID.randomUUID(), producto, 1, 10_000,
+				"aceptado", "RETIRO", "invitado@gmail.com");
+		String duplicados = base.replace("\"items\":[", "\"items\":[")
+				.replace("],\n \"contacto\"", "},{\"productoId\":\"%s\",\"cantidad\":1,\"precioUnitarioConfirmado\":10000}],\n \"contacto\"".formatted(producto.getId()));
+		mockMvc.perform(post("/api/v1/compras").contentType(MediaType.APPLICATION_JSON).content(duplicados))
+				.andExpect(status().isBadRequest());
+
+		mockMvc.perform(post("/api/v1/compras").contentType(MediaType.APPLICATION_JSON)
+				.content(solicitud("pago-invalido-" + UUID.randomUUID(), producto, 1, 10_000,
+						"pendiente", "RETIRO", "invitado@gmail.com")))
+				.andExpect(status().isBadRequest());
+		mockMvc.perform(post("/api/v1/compras").contentType(MediaType.APPLICATION_JSON)
+				.content(solicitud("modalidad-invalida-" + UUID.randomUUID(), producto, 1, 10_000,
+						"aceptado", "BODEGA", "invitado@gmail.com")))
+				.andExpect(status().isBadRequest());
+		mockMvc.perform(post("/api/v1/compras").contentType(MediaType.APPLICATION_JSON)
+				.content(solicitud("correo-invalido-" + UUID.randomUUID(), producto, 1, 10_000,
+						"aceptado", "RETIRO", "invitado@example.org")))
+				.andExpect(status().isBadRequest());
+		assertThat(productos.findById(producto.getId()).orElseThrow().getStock()).isEqualTo(8);
+	}
+
+	@Test
+	void reintentoConMismoIdPeroSolicitudDistintaSeRechazaSinDescontarNuevamente() throws Exception {
+		Producto producto = crearProducto(5, 20_000, null);
+		String intento = "idempotencia-distinta-" + UUID.randomUUID();
+		String primera = solicitud(intento, producto, 1, 20_000, "aceptado", "RETIRO", "invitado@gmail.com");
+		mockMvc.perform(post("/api/v1/compras").contentType(MediaType.APPLICATION_JSON).content(primera))
+				.andExpect(status().isCreated());
+		String diferente = primera.replace("\"cantidad\":1", "\"cantidad\":2");
+		mockMvc.perform(post("/api/v1/compras").contentType(MediaType.APPLICATION_JSON).content(diferente))
+				.andExpect(status().isConflict());
+		assertThat(productos.findById(producto.getId()).orElseThrow().getStock()).isEqualTo(4);
+	}
+
+	@Test
+	void domicilioInvalidoYCarritoVacioNoModificanInventario() throws Exception {
+		Producto producto = crearProducto(4, 9_000, null);
+		String domicilio = """
+				{"intentoId":"domicilio-invalido-%s","items":[{"productoId":"%s","cantidad":1,"precioUnitarioConfirmado":9000}],
+				 "contacto":{"nombre":"Comprador","apellidos":"Prueba","correo":"invitado@gmail.com"},
+				 "entrega":{"modalidad":"DOMICILIO","regionId":"Valparaíso","comunaId":"ComunaInexistente","direccion":"Calle 1"},
+				 "resultadoSimulado":"aceptado"}
+				""".formatted(UUID.randomUUID(), producto.getId());
+		mockMvc.perform(post("/api/v1/compras").contentType(MediaType.APPLICATION_JSON).content(domicilio))
+				.andExpect(status().isBadRequest());
+		String vacia = solicitud("carrito-vacio-" + UUID.randomUUID(), producto, 1, 9_000,
+				"aceptado", "RETIRO", "invitado@gmail.com").replace("\"items\":[{\"productoId\":\"%s\",\"cantidad\":1,\"precioUnitarioConfirmado\":9000}]".formatted(producto.getId()), "\"items\":[]");
+		mockMvc.perform(post("/api/v1/compras").contentType(MediaType.APPLICATION_JSON).content(vacia))
+				.andExpect(status().isBadRequest());
+		assertThat(productos.findById(producto.getId()).orElseThrow().getStock()).isEqualTo(4);
+	}
+
+	@Test
 	void comprasSimultaneasConUnaUnidadDeStockSoloConfirmanUna() throws Exception {
 		Producto producto = crearProducto(1, 12_000, null);
 		String intentoA = "concurrente-a-" + UUID.randomUUID();

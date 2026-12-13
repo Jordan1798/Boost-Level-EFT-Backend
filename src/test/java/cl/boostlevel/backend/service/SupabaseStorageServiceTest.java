@@ -128,3 +128,4 @@ class SupabaseStorageServiceTest {
 		server.verify();
 	}
 }
+

@@ -21,6 +21,7 @@ import com.jayway.jsonpath.JsonPath;
 import cl.boostlevel.backend.repository.UsuarioRepository;
 import cl.boostlevel.backend.model.RolUsuario;
 import cl.boostlevel.backend.model.Usuario;
+import cl.boostlevel.backend.test.RunFixtures;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 @SpringBootTest
@@ -35,7 +36,7 @@ class AutenticacionSecurityIntegrationTest {
 	void registroLoginRotacionLogoutYSeparacion401403() throws Exception {
 		String email = "ep3-" + UUID.randomUUID().toString().substring(0, 8) + "@gmail.com";
 		String password = "ClaveSegura-EP3-2026";
-		String run = String.format("%07dK", Math.abs(UUID.randomUUID().hashCode()) % 10_000_000);
+		String run = RunFixtures.aleatorio();
 		String registerJson = """
 				{"run":"%s","nombre":"Cliente","apellidos":"Prueba","correo":"%s",
 				 "fechaNacimiento":"%s","region":"Valparaíso","comuna":"Valparaíso",
@@ -83,7 +84,7 @@ class AutenticacionSecurityIntegrationTest {
 	void normalizaRunConPuntosYGuionYRechazaSuDuplicadoCanonico() throws Exception {
 		String email = "run-" + UUID.randomUUID().toString().substring(0, 8) + "@gmail.com";
 		String password = "ClaveSegura-EP3-2026";
-		String canonico = String.format("%08dK", Math.abs(UUID.randomUUID().hashCode()) % 100_000_000);
+		String canonico = RunFixtures.aleatorio();
 		String conSeparadores = canonico.substring(0, 2) + "." + canonico.substring(2, 5) + "."
 				+ canonico.substring(5, 8) + "-" + canonico.substring(8);
 		String primerJson = registroJson(conSeparadores.toLowerCase(), email, password);
@@ -106,6 +107,16 @@ class AutenticacionSecurityIntegrationTest {
 				.andExpect(jsonPath("$.campos.run").value("Ingresa 7 u 8 dígitos y el dígito verificador, con puntos o guion opcionales."));
 	}
 
+	@Test
+	void rechazaDigitoVerificadorIncorrectoEnRegistroSinCrearUsuario() throws Exception {
+		String email = "dv-" + UUID.randomUUID().toString().substring(0, 8) + "@gmail.com";
+		mockMvc.perform(post("/api/v1/auth/registro").contentType(MediaType.APPLICATION_JSON)
+				.content(registroJson("12.345.678-K", email, "ClaveSegura-EP3-2026")))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.campos.run").value("El dígito verificador del RUN no es válido."));
+		assertThat(users.findByCorreoIgnoreCaseAndActivoTrue(email)).isEmpty();
+	}
+
 	private String registroJson(String run, String email, String password) {
 		return """
 				{"run":"%s","nombre":"Cliente","apellidos":"Prueba","correo":"%s",
@@ -119,7 +130,7 @@ class AutenticacionSecurityIntegrationTest {
 		String email = "pwd-" + UUID.randomUUID().toString().substring(0, 8) + "@gmail.com";
 		String actual = "ClaveActual-Segura-2026";
 		String nueva = "ClaveNueva-Segura-2026";
-		String run = String.format("%07dK", Math.abs(UUID.randomUUID().hashCode()) % 10_000_000);
+		String run = RunFixtures.aleatorio();
 		Usuario user = users.saveAndFlush(new Usuario(run, "Cambio", "Password", email,
 				LocalDate.now().minusYears(25), "Valparaíso", "Valparaíso", "Calle de prueba 123",
 				passwordEncoder.encode(actual), RolUsuario.CLIENTE, true));

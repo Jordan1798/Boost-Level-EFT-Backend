@@ -59,10 +59,10 @@ class PersistenciaRepositoryTest {
 
 	@Test
 	void buscaUsuariosNormalizadosSinIncluirInactivosEnLogin() {
-		Usuario usuario = usuarioRepository.save(new Usuario("12345678K", "Ana", "Pérez",
+		Usuario usuario = usuarioRepository.save(new Usuario("123456785", "Ana", "Pérez",
 				"ana@duoc.cl", LocalDate.of(2000, 1, 1), "Metropolitana", "Santiago",
 				"Dirección de prueba", "hash-no-real-de-prueba", RolUsuario.CLIENTE, true));
-		usuarioRepository.save(new Usuario("123456780", "Cuenta", "Inactiva",
+		usuarioRepository.save(new Usuario("123456793", "Cuenta", "Inactiva",
 				"inactiva@gmail.com", LocalDate.of(2000, 1, 1), "Metropolitana", "Santiago",
 				"Dirección de prueba", "hash-no-real-de-prueba", RolUsuario.CLIENTE, false));
 
@@ -70,14 +70,14 @@ class PersistenciaRepositoryTest {
 				.contains(usuario);
 		assertThat(usuarioRepository.findByCorreoIgnoreCaseAndActivoTrue("inactiva@gmail.com"))
 				.isEmpty();
-		assertThat(usuarioRepository.existsByRunIgnoreCase("12345678k")).isTrue();
+		assertThat(usuarioRepository.existsByRunIgnoreCase("123456785")).isTrue();
 	}
 
 	@Test
 	void conservaLaBoletaYLosDatosHistoricosDelProducto() {
 		Categoria categoria = categoriaRepository.save(new Categoria("cat-4", "Consolas", true));
 		Producto producto = productoRepository.save(producto("CO001", "PlayStation 5", categoria, 6, null, true));
-		Usuario cliente = usuarioRepository.save(new Usuario("12345678K", "Ana", "Pérez",
+		Usuario cliente = usuarioRepository.save(new Usuario("123456785", "Ana", "Pérez",
 				"ana@duoc.cl", LocalDate.of(2000, 1, 1), "Metropolitana", "Santiago",
 				"Dirección de prueba", "hash-no-real-de-prueba", RolUsuario.CLIENTE, true));
 

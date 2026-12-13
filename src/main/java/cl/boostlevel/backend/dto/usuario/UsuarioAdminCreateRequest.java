@@ -10,7 +10,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 
 public record UsuarioAdminCreateRequest(
 	@NotBlank(message = "Ingresa el RUN.")
-	@Schema(description = "RUN con puntos y guion opcionales; se normaliza antes de almacenarlo. No acredita identidad.", example = "12.345.678-K")
+	@Schema(description = "RUN con dígito verificador válido por módulo 11; puntos y guion opcionales. Se normaliza antes de almacenarlo. No acredita identidad.", example = "12.345.678-5")
 	String run,
 	@NotBlank @Size(max = 50) String nombre,
 	@NotBlank @Size(max = 100) String apellidos,

@@ -98,7 +98,7 @@ class PerfilPropioIntegrationTest {
 
 	private Usuario crearUsuario(RolUsuario rol) {
 		String suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 10);
-		String run = String.format("%08dK", java.util.concurrent.ThreadLocalRandom.current().nextInt(10_000_000, 100_000_000));
+		String run = cl.boostlevel.backend.test.RunFixtures.aleatorio();
 		return usuarios.saveAndFlush(new Usuario(run, "Usuario", "Prueba",
 				"perfil-" + suffix + "@gmail.com", LocalDate.of(1990, 1, 1), "Valparaíso", "Viña del Mar",
 				"Dirección inicial 1", encoder.encode("ClavePerfil-Segura-2026"), rol, true));

@@ -11,7 +11,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
-import java.util.concurrent.ThreadLocalRandom;
 import cl.boostlevel.backend.model.RolUsuario;
 import cl.boostlevel.backend.model.SesionJwt;
 import cl.boostlevel.backend.model.TokenRefresco;
@@ -23,6 +22,7 @@ import cl.boostlevel.backend.repository.SesionJwtRepository;
 import cl.boostlevel.backend.repository.TokenRefrescoRepository;
 import cl.boostlevel.backend.repository.UsuarioRepository;
 import cl.boostlevel.backend.service.UsuarioAdminService;
+import cl.boostlevel.backend.test.RunFixtures;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -153,8 +153,8 @@ class UsuarioAdminIntegrationTest {
 	void adminAceptaRunConSeparadoresYLoAlmacenaNormalizado() throws Exception {
 		String correo = correoUnico();
 		String canonico = runUnico();
-		String conSeparadores = canonico.substring(0, 1) + "." + canonico.substring(1, 4) + "."
-				+ canonico.substring(4, 7) + "-" + canonico.substring(7);
+		String conSeparadores = canonico.substring(0, 2) + "." + canonico.substring(2, 5) + "."
+				+ canonico.substring(5, 8) + "-" + canonico.substring(8);
 		mockMvc.perform(post("/api/v1/admin/usuarios").contentType(MediaType.APPLICATION_JSON)
 				.content("""
 						{"run":"%s","nombre":"Nuevo","apellidos":"Cliente","correo":"%s",
@@ -162,6 +162,21 @@ class UsuarioAdminIntegrationTest {
 						 "direccion":"Dirección 123","rol":"CLIENTE","password":"AdminGestion-2026-segura"}
 						""".formatted(conSeparadores.toLowerCase(), correo)))
 				.andExpect(status().isCreated()).andExpect(jsonPath("$.run").value(canonico));
+	}
+
+	@Test
+	@WithMockUser(roles = "ADMIN")
+	void adminRechazaRunConDigitoVerificadorIncorrecto() throws Exception {
+		String correo = correoUnico();
+		mockMvc.perform(post("/api/v1/admin/usuarios").contentType(MediaType.APPLICATION_JSON)
+				.content("""
+						{"run":"12.345.678-K","nombre":"Nuevo","apellidos":"Cliente","correo":"%s",
+						 "fechaNacimiento":"2000-03-10","region":"Valparaíso","comuna":"Valparaíso",
+						 "direccion":"Dirección 123","rol":"CLIENTE","password":"AdminGestion-2026-segura"}
+						""".formatted(correo)))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.campos.run").value("El dígito verificador del RUN no es válido."));
+		assertThat(usuarios.findByCorreoIgnoreCaseAndActivoTrue(correo)).isEmpty();
 	}
 
 	@Test
@@ -282,5 +297,5 @@ class UsuarioAdminIntegrationTest {
 	}
 
 	private String correoUnico() { return "usuario-" + UUID.randomUUID().toString().substring(0, 8) + "@gmail.com"; }
-	private String runUnico() { return String.format("%07dK", ThreadLocalRandom.current().nextInt(10_000_000)); }
+	private String runUnico() { return RunFixtures.aleatorio(); }
 }

@@ -43,7 +43,7 @@ class AutenticacionServiceTest {
 
 	@Test
 	void noRegistraSiLasContrasenasNoCoincidenNiHaceEscrituras() {
-		var request = new RegistroRequest("12345678K", "Nombre", "Apellido", "alguien@gmail.com",
+		var request = new RegistroRequest("123456785", "Nombre", "Apellido", "alguien@gmail.com",
 				java.time.LocalDate.now().minusYears(20), "Region", "Comuna", "Dirección",
 				"ClaveSegura-2026", "OtraClave-2026");
 		assertThatThrownBy(() -> service.registrar(request))

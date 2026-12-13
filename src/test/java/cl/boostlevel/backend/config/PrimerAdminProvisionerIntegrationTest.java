@@ -12,7 +12,7 @@ import org.springframework.test.context.ActiveProfiles;
 
 @SpringBootTest(properties = {
 		"boostlevel.bootstrap-admin.enabled=true",
-		"BOOTSTRAP_ADMIN_RUN=12345678K",
+		"BOOTSTRAP_ADMIN_RUN=123456785",
 		"BOOTSTRAP_ADMIN_NOMBRE=Admin",
 		"BOOTSTRAP_ADMIN_APELLIDOS=Inicial",
 		"BOOTSTRAP_ADMIN_CORREO=bootstrap-test@gmail.com",

@@ -9,7 +9,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 
 public record RegistroRequest(
 	@NotBlank(message = "Ingresa tu RUN.")
-	@Schema(description = "RUN con 7 u 8 dígitos y dígito verificador; puntos y guion son opcionales. Se normaliza antes de almacenarlo y no acredita identidad.", example = "12.345.678-K")
+	@Schema(description = "RUN con 7 u 8 dígitos y dígito verificador válido por módulo 11; puntos y guion son opcionales. Se normaliza antes de almacenarlo y no acredita identidad.", example = "12.345.678-5")
 	String run,
 	@NotBlank @Size(max = 50) String nombre,
 	@NotBlank @Size(max = 100) String apellidos,

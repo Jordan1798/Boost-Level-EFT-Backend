@@ -12,7 +12,6 @@ import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
-import java.util.concurrent.ThreadLocalRandom;
 import cl.boostlevel.backend.model.Categoria;
 import cl.boostlevel.backend.model.Producto;
 import cl.boostlevel.backend.model.RolUsuario;
@@ -238,7 +237,7 @@ class CompraIntegrationTest {
 	}
 
 	private Usuario crearUsuario(String correo, RolUsuario rol) {
-		String run = String.format("%07dK", ThreadLocalRandom.current().nextInt(10_000_000));
+		String run = cl.boostlevel.backend.test.RunFixtures.aleatorio();
 		return usuarios.saveAndFlush(new Usuario(run, "Cliente", "Compra", correo, LocalDate.of(1990, 1, 1),
 				"Valparaíso", "Valparaíso", "Dirección de prueba",
 				passwordEncoder.encode("ClaveCompra-Segura-2026"), rol, true));
